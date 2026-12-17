@@ -1,0 +1,11 @@
+name = "my-special-recipe-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# GitHub Pages 주소로 바꾸세요. 여러 개면 쉼표로 구분.
+ALLOWED_ORIGINS = "https://YOUR-GITHUB-ID.github.io"
+MODEL = "claude-sonnet-5-5"
+
+# API 키는 여기 적지 말고 아래 명령으로 등록하세요.
+#   npx wrangler secret put ANTHROPIC_API_KEY
