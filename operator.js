@@ -8,8 +8,7 @@
 window.OPERATOR = {
   defaultTpl: "wbrc_2026",
   templates: [],
-  feedback: {
-    supabaseUrl: "",
-    supabaseAnonKey: ""
+    feedback: {
+    supabaseUrl: "https://trkjzziypgzfdozkfqjj.supabase.co",
+    supabaseAnonKey: "sb_publishable_sb_publishable_Gp_lAm8UTjfBB9SXbqLsZA_DFBBLEvI"
   }
-};
