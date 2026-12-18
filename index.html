@@ -157,6 +157,20 @@ ul.why{margin:0;padding-left:18px}ul.why li{margin:4px 0}
    <p class="msg" id="fbMsg"></p>
   </div>
  </div>
+ <div class="card" id="apBox" hidden style="margin-top:18px">
+  <h2>앱 개선 의견 보내기</h2>
+  <p class="mut">운영자에게만 전달되고 다른 이용자에게는 보이지 않아요. 짧게 한 줄만 남겨도 큰 도움이 돼요.</p>
+  <h3>앱 만족도 (1~5)</h3>
+  <div class="tags score" id="apRate"></div>
+  <div class="fg" style="margin-top:14px">
+   <div class="f"><label for="apGood">좋았던 점</label><textarea id="apGood" rows="2" maxlength="1000" placeholder="예: 레시피대로 내리니 산미가 깔끔했어요"></textarea></div>
+   <div class="f"><label for="apBad">아쉬운 점 · 바라는 기능</label><textarea id="apBad" rows="2" maxlength="1000" placeholder="예: 그라인더 목록에 ○○이 있었으면 좋겠어요"></textarea></div>
+  </div>
+  <div class="f" style="margin-top:12px"><label for="apContact">연락처 (선택 · 답장을 원할 때만)</label><input id="apContact" maxlength="100" placeholder="이메일 또는 인스타그램 아이디"></div>
+  <label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:15px"><input type="checkbox" id="apCtx" checked style="width:22px;min-height:22px;flex:none"> 지금 레시피 정보(원두 가공·로스팅, 기준 레시피, 장비, 맛 평가)도 함께 보내기</label>
+  <div class="row" style="margin-top:14px"><button class="pri" id="apSend">의견 보내기</button></div>
+  <p class="msg" id="apMsg"></p>
+ </div>
 </section>
 
 <style>
@@ -186,6 +200,10 @@ label.btn-like{display:inline-flex;align-items:center;cursor:pointer;min-height:
 <section data-v="admin">
  <h2>운영자 설정</h2>
  <p class="mut" id="admNote" style="margin-top:-4px"></p>
+ <div class="card" style="margin-bottom:18px">
+  <h3 style="margin-top:0">받은 의견</h3>
+  <div id="apList" class="log"></div>
+ </div>
  <div class="grid2">
   <div class="card">
    <h3 style="margin-top:0">기본 템플릿</h3>
@@ -471,7 +489,7 @@ function renderTpl(){const wb=TPLS.filter(t=>t.group!=='kasuya'),ks=TPLS.filter(
  $('tplList').innerHTML=`<h3>세계 브루어스컵 우승 레시피</h3>${wb.map(tplCard).join('')}<h3>테츠 카스야 레시피</h3>${ks.map(tplCard).join('')}`;
  $('admNote').textContent=DB?'이 화면은 운영자(앱 소유자)에게만 보여요. 여기서 바꾼 내용은 모든 이용자에게 바로 적용돼요.':'이 화면은 메뉴에 나오지 않고 주소 끝에 #admin을 붙여야 열려요.';
  $('opBox').hidden=!!DB;if(!DB)$('opCode').value=opCode()}
-const opCode=()=>'// MY SPECIAL Recipe 운영자 설정 (설정 화면 #admin에서 만들어진 내용)\nwindow.OPERATOR = '+JSON.stringify({defaultTpl:CFG.defaultTpl||TPLS[0].id,templates:TPLS.filter(x=>!BUILTIN.some(b=>b.id===x.id))},null,2)+';\n';
+const opCode=()=>'// MY SPECIAL Recipe 운영자 설정 (운영자 화면 #admin에서 만든 내용. 파일 전체를 이 내용으로 덮어쓰세요)\n// feedback: Supabase Project URL과 Publishable 키(sb_publishable_…) (Secret 키·service_role 키는 절대 넣지 마세요)\nwindow.OPERATOR = '+JSON.stringify({defaultTpl:CFG.defaultTpl||TPLS[0].id,templates:TPLS.filter(x=>!BUILTIN.some(b=>b.id===x.id)),feedback:{supabaseUrl:SB.supabaseUrl||'',supabaseAnonKey:SB.supabaseAnonKey||''}},null,2)+';\n';
 async function setDefault(id){CFG.defaultTpl=id;const m=$('tplMsg');m.style.color='';
  if(DB){try{await DB.doc('config/app').set({defaultTpl:id});m.textContent='기본 템플릿을 바꿨어요. 모든 이용자에게 적용돼요.'}catch{m.style.color='var(--acc)';m.textContent='저장하지 못했어요. 운영자 계정인지 확인해 주세요.'}}
  else{LS.set('frl.opDef',id);m.textContent='이 브라우저에 적용했어요. 모두에게 적용하려면 아래 내용을 operator.js에 반영하세요.'}
@@ -491,6 +509,36 @@ $('tplSave').addEventListener('click',async()=>{const m=$('tplMsg');m.style.colo
  mergeTpl([t]);m.style.color='';m.textContent=DB?`${t.year} 템플릿을 저장했어요. 모든 이용자 목록에 나타나요.`:`${t.year} 템플릿을 이 브라우저에 저장했어요. 모두에게 적용하려면 아래 내용을 operator.js에 반영하세요.`;
  $('tplDraft').hidden=true;renderTpl();renderTplPick()});
 $('opCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('opCode').value);$('opMsg').textContent='복사했어요.'}catch{$('opCode').select();$('opMsg').textContent='선택해 두었어요. 직접 복사해 주세요.'}});
+
+/* ---------- 앱 개선 의견 (운영자에게만 전달) ---------- */
+const SB=OP.feedback||{},SB_ON=!!(SB.supabaseUrl&&SB.supabaseAnonKey);
+const apOn=()=>SB_ON||!!DB;
+let apRate=0;
+function renderAp(){$('apBox').hidden=!apOn();$('apRate').innerHTML=[1,2,3,4,5].map(n=>`<button data-r="${n}" aria-pressed="${apRate===n}" aria-label="별 ${n}개">${n}</button>`).join('')}
+$('apRate').addEventListener('click',e=>{const n=+e.target.closest('button')?.dataset.r;if(!n)return;apRate=apRate===n?0:n;renderAp()});
+function apContext(){const r=S.recipe,b=S.bean,last=[...BREWS].sort((x,y)=>y.ts-x.ts)[0];
+ return{bean:{name:b.name||'',process:PROC[b.process]?.[0]||'',roast:ROAST[b.roast]?.[0]||'',roastDate:b.roastDate||'',altitude:b.altitude||''},
+  recipe:r?{template:tplName(TPLS.find(t=>t.id===r.tpl)||curTpl()),serve:r.serve,dripper:r.dripper,filter:r.filter,dose:r.dose,water:r.water,ice:r.iceG||0,temp:r.tempTxt,c40:r.clicks}:null,
+  prefs:{grinder:S.profile.grinder,acid:S.profile.acid,body:S.profile.body},
+  lastTaste:last?{tags:last.fb.tags.map(t=>FB[t]?.[0]||t),score:last.fb.score,memo:last.fb.memo}:null,brews:BREWS.length}}
+$('apSend').addEventListener('click',async()=>{const m=$('apMsg');m.style.color='var(--acc)';
+ const good=$('apGood').value.trim(),bad=$('apBad').value.trim(),contact=$('apContact').value.trim();
+ if(!apRate&&!good&&!bad){m.textContent='별점이나 의견을 하나 이상 남겨 주세요.';return}
+ if(/https?:\/\/|www\./i.test(good+bad)){m.textContent='링크는 넣을 수 없어요.';return}
+ const lastAt=LS.get('frl.apAt',0);if(Date.now()-lastAt<60000){m.textContent='잠시 뒤에 다시 보내 주세요. (1분에 한 번)';return}
+ const row={rating:apRate||null,good:good.slice(0,1000),bad:bad.slice(0,1000),contact:contact.slice(0,100),context:$('apCtx').checked?apContext():null,app_version:'2026-12'};
+ $('apSend').disabled=true;m.style.color='';m.textContent='보내는 중…';
+ try{
+  if(SB_ON){const res=await fetch(SB.supabaseUrl.replace(/\/$/,'')+'/rest/v1/feedback',{method:'POST',headers:{apikey:SB.supabaseAnonKey,...(/^eyJ/.test(SB.supabaseAnonKey)?{Authorization:'Bearer '+SB.supabaseAnonKey}:{}),'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)});if(!res.ok)throw new Error(res.status)}
+  else{const ref=DB.doc('feedback/'+UID);const sn=await ref.get();const items=sn.exists?[...(sn.data().items||[])]:[];items.push({...row,at:Date.now()});await ref.set({items:items.slice(-50)})}
+  LS.set('frl.apAt',Date.now());apRate=0;$('apGood').value='';$('apBad').value='';$('apContact').value='';renderAp();m.textContent='고마워요! 의견이 운영자에게 전달됐어요.'}
+ catch(e){m.style.color='var(--acc)';m.textContent='보내지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
+ $('apSend').disabled=false});
+async function renderApList(){const box=$('apList');
+ if(!DB){box.innerHTML=`<p class="mut">${SB_ON?'받은 의견은 Supabase 대시보드 → Table Editor → <b>feedback</b> 표에서 확인해요. 이 화면에서는 보이지 않게 막아 두었어요.':'아직 의견 받기가 설정되지 않았어요. operator.js에 Supabase 주소와 키를 넣으면 이용자 화면에 의견 보내기 칸이 나타나요.'}</p>`;return}
+ try{const qs=await DB.collection('feedback').get();const all=qs.docs.flatMap(d=>d.data().items||[]).sort((a,b)=>b.at-a.at);
+  box.innerHTML=all.length?all.map(f=>`<div class="lg"><p class="mut">${esc(new Date(f.at).toLocaleString('ko-KR',{dateStyle:'medium',timeStyle:'short'}))}${f.rating?' · '+'★'.repeat(f.rating):''}${f.contact?' · 연락처: '+esc(f.contact):''}</p>${f.good?`<p><b>좋았던 점</b> ${esc(f.good)}</p>`:''}${f.bad?`<p><b>아쉬운 점</b> ${esc(f.bad)}</p>`:''}${f.context?.recipe?`<p class="mut">${esc(f.context.recipe.template)} · ${esc(f.context.recipe.dripper)} · ${esc(f.context.bean.process)} ${esc(f.context.bean.roast)}</p>`:''}</div>`).join(''):'<p class="mut">아직 받은 의견이 없어요.</p>'}
+ catch{box.innerHTML='<p class="mut">의견을 불러오지 못했어요.</p>'}}
 
 /* ---------- 백업 (GitHub 버전) ---------- */
 $('bkOut').addEventListener('click',()=>{const data={app:'my-special-recipe',v:2,at:new Date().toISOString(),profile:S.profile,brews:BREWS};
@@ -518,7 +566,7 @@ function route(){let v=VIEWS.includes(location.hash.slice(1))?location.hash.slic
  if(v==='brew')renderBrew()}
 addEventListener('hashchange',route);
 
-function renderAll(){$('navAdmin').hidden=!ADMIN;$('bkBox').hidden=!!DB;renderBean();renderTplPick();renderServe();renderDripPick();renderProfile();renderTpl();renderFb();renderLog();if(S.recipe)S.recipe=compute();renderRecipe();renderBrew()}
+function renderAll(){$('navAdmin').hidden=!ADMIN;$('bkBox').hidden=!!DB;renderBean();renderTplPick();renderServe();renderDripPick();renderProfile();renderTpl();renderAp();if(ADMIN)renderApList();renderFb();renderLog();if(S.recipe)S.recipe=compute();renderRecipe();renderBrew()}
 function start(d){if(!IS_CLAUDE)ADMIN=LS.get('frl.admin',false);loadLocal();if(d&&d.bean){S.bean={...blankBean(),...d.bean};S.fb=d.fb||S.fb}
  renderAll();route();initStore()}
 window.claude?.hot?.snapshot?.(()=>({bean:S.bean,fb:S.fb}));
