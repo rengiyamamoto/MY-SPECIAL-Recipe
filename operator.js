@@ -10,5 +10,6 @@ window.OPERATOR = {
   templates: [],
     feedback: {
     supabaseUrl: "https://trkjzziypgzfdozkfqjj.supabase.co",
-    supabaseAnonKey: "sb_publishable_sb_publishable_Gp_lAm8UTjfBB9SXbqLsZA_DFBBLEvI"
+    supabaseAnonKey: "sb_publishable_Gp_lAm8UTjfBB9SXbqLsZA_DFBBLEvI"
   }
+};
